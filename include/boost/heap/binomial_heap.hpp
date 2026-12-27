@@ -328,14 +328,7 @@ public:
         allocator_type& alloc = *this;
         node_pointer    n     = alloc.allocate( 1 );
         new ( n ) node_type( super_t::make_node( v ) );
-        insert_node( trees.begin(), n );
-
-        if ( !top_element || super_t::operator()( top_element->value, n->value ) )
-            top_element = n;
-
-        size_holder::increment();
-        sanity_check();
-        return handle_type( n );
+        return push_node( n );
     }
 
     /**
@@ -351,14 +344,7 @@ public:
         allocator_type& alloc = *this;
         node_pointer    n     = alloc.allocate( 1 );
         new ( n ) node_type( super_t::make_node( std::forward< Args >( args )... ) );
-        insert_node( trees.begin(), n );
-
-        if ( !top_element || super_t::operator()( top_element->value, n->value ) )
-            top_element = n;
-
-        size_holder::increment();
-        sanity_check();
-        return handle_type( n );
+        return push_node( n );
     }
 
     /**
@@ -520,6 +506,7 @@ public:
 
         size_type new_size = size_holder::get_size() + rhs.get_size();
         merge_and_clear_nodes( rhs );
+        update_top_element();
 
         size_holder::set_size( new_size );
         rhs.set_size( 0 );
@@ -527,6 +514,7 @@ public:
 
         super_t::set_stability_count( (std::max)( super_t::get_stability_count(), rhs.get_stability_count() ) );
         rhs.set_stability_count( 0 );
+        sanity_check();
     }
 
 public:
@@ -642,9 +630,6 @@ private:
             node_pointer rhs_node   = static_cast< node_pointer >( &rhs.trees.front() );
             size_type    rhs_degree = rhs_node->child_count();
 
-            if ( super_t::operator()( top_element->value, rhs_node->value ) )
-                top_element = rhs_node;
-
 try_again:
             node_pointer this_node   = static_cast< node_pointer >( &*this_iterator );
             size_type    this_degree = this_node->child_count();
@@ -656,6 +641,8 @@ try_again:
                     if ( carry_node->child_count() < this_degree ) {
                         trees.insert( this_iterator, *carry_node );
                         carry_node = nullptr;
+                        // The two roots at this degree still need to be merged.
+                        continue;
                     } else {
                         rhs.trees.pop_front();
                         carry_node = merge_trees( carry_node, rhs_node );
@@ -679,6 +666,8 @@ try_again:
                         trees.insert( this_iterator, *carry_node );
                         carry_node = nullptr;
                         ++this_iterator;
+                        if ( this_iterator == trees.end() )
+                            break;
                     } else if ( carry_node->child_count() == rhs_degree ) {
                         rhs.trees.pop_front();
                         carry_node = merge_trees( carry_node, rhs_node );
@@ -726,10 +715,9 @@ try_again:
                 rhs.increment();
                 sorted_by_degree();
                 rhs.sorted_by_degree();
-                if ( trees.empty() ) {
+                if ( trees.empty() )
                     trees.splice( trees.end(), rhs.trees, rhs.trees.begin(), rhs.trees.end() );
-                    update_top_element();
-                } else
+                else
                     merge_and_clear_nodes( rhs );
             } else
                 trees.splice( trees.end(), rhs.trees, rhs.trees.begin(), rhs.trees.end() );
@@ -811,6 +799,20 @@ try_again:
                 trees.insert( position, *max_child );
             }
         }
+    }
+
+    handle_type push_node( node_pointer n )
+    {
+        insert_node( trees.begin(), n );
+
+        // merge_trees keeps its first argument on a tie, so a new
+        // equivalent maximum can make the previous top its child.
+        if ( !top_element || !super_t::operator()( n->value, top_element->value ) )
+            top_element = n;
+
+        size_holder::increment();
+        sanity_check();
+        return handle_type( n );
     }
 
     void insert_node( node_list_iterator it, node_pointer n )
