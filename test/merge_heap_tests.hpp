@@ -199,6 +199,56 @@ void pri_queue_test_heap_merge_correctness_after_updates( void )
 }
 
 template < typename pri_queue >
+void pri_queue_test_merge_single_into_larger_heap_impl( std::true_type )
+{
+    pri_queue q, r;
+    q.push( 0 );
+    for ( int i = 6; i > 0; --i )
+        r.push( i );
+
+    q.merge( r );
+    BOOST_REQUIRE( r.empty() );
+    BOOST_REQUIRE_EQUAL( q.top(), 6 );
+    check_q( q, make_test_data( 7 ) );
+}
+
+template < typename pri_queue >
+void pri_queue_test_merge_single_into_larger_heap_impl( std::false_type )
+{}
+
+template < typename pri_queue >
+void pri_queue_test_merge_single_into_larger_heap( void )
+{
+    pri_queue_test_merge_single_into_larger_heap_impl< pri_queue >(
+        std::integral_constant< bool, pri_queue::is_mergable >() );
+}
+
+template < typename pri_queue >
+void pri_queue_test_merge_carry_then_equal_degree_roots_impl( std::true_type )
+{
+    // Both forests have degrees 0 and 2. The carry of degree 1
+    // must leave both degree-2 roots available for linking.
+    pri_queue q, r;
+    fill_q( q, make_test_data( 5 ) );
+    fill_q( r, make_test_data( 5, 5 ) );
+
+    q.merge( r );
+    BOOST_REQUIRE( r.empty() );
+    check_q( q, make_test_data( 10 ) );
+}
+
+template < typename pri_queue >
+void pri_queue_test_merge_carry_then_equal_degree_roots_impl( std::false_type )
+{}
+
+template < typename pri_queue >
+void pri_queue_test_merge_carry_then_equal_degree_roots( void )
+{
+    pri_queue_test_merge_carry_then_equal_degree_roots_impl< pri_queue >(
+        std::integral_constant< bool, pri_queue::is_mergable >() );
+}
+
+template < typename pri_queue >
 void run_merge_edge_case_tests( void )
 {
     pri_queue_test_merge_empty_rhs< pri_queue >();
@@ -207,4 +257,6 @@ void run_merge_edge_case_tests( void )
     pri_queue_test_heap_merge_empty_rhs< pri_queue >();
     pri_queue_test_merge_single_elements< pri_queue >();
     pri_queue_test_heap_merge_correctness_after_updates< pri_queue >();
+    pri_queue_test_merge_single_into_larger_heap< pri_queue >();
+    pri_queue_test_merge_carry_then_equal_degree_roots< pri_queue >();
 }

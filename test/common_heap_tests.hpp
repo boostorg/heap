@@ -702,6 +702,29 @@ void pri_queue_test_interleaved_push_pop( void )
 }
 
 template < typename pri_queue >
+void pri_queue_test_equal_maxima_top_is_root( void )
+{
+    pri_queue q;
+    q.push( 100 );
+    q.push( 100 );
+    q.emplace( 100 );
+    q.emplace( 100 );
+
+#if defined( __cpp_if_constexpr ) && __cpp_if_constexpr >= 201606L
+    if constexpr ( has_ordered_iterators< pri_queue >::value ) {
+        auto it = q.ordered_begin();
+        for ( int i = 0; i != 4; ++i ) {
+            BOOST_REQUIRE( it != q.ordered_end() );
+            ++it;
+        }
+        BOOST_REQUIRE( it == q.ordered_end() );
+    }
+#endif
+
+    check_q( q, test_data( 4, 100 ) );
+}
+
+template < typename pri_queue >
 void run_common_edge_case_tests( void )
 {
     pri_queue_test_equality_same< pri_queue >();
@@ -712,6 +735,7 @@ void run_common_edge_case_tests( void )
     pri_queue_test_self_assignment< pri_queue >();
     pri_queue_test_clear_and_reuse< pri_queue >();
     pri_queue_test_interleaved_push_pop< pri_queue >();
+    pri_queue_test_equal_maxima_top_is_root< pri_queue >();
 }
 
 template < typename pri_queue >

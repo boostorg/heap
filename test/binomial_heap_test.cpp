@@ -99,37 +99,3 @@ BOOST_AUTO_TEST_CASE( binomial_heap_stable_edge_cases )
     typedef boost::heap::binomial_heap< q_tester, boost::heap::stable< true > > stable_queue;
     run_stable_heap_edge_case_tests< stable_queue >();
 }
-
-BOOST_AUTO_TEST_CASE( binomial_heap_equivalent_maxima )
-{
-    boost::heap::binomial_heap< int > q;
-    q.push( 100 );
-    q.push( 100 );
-    BOOST_REQUIRE_EQUAL( std::distance( q.ordered_begin(), q.ordered_end() ), 2 );
-    q.emplace( 100 );
-    q.emplace( 100 );
-    BOOST_REQUIRE_EQUAL( std::distance( q.ordered_begin(), q.ordered_end() ), 4 );
-}
-
-BOOST_AUTO_TEST_CASE( binomial_heap_merge_remaining_roots )
-{
-    boost::heap::binomial_heap< int > q, r;
-    q.push( 0 );
-    for ( int i = 6; i > 0; --i )
-        r.push( i );
-
-    q.merge( r );
-    BOOST_REQUIRE_EQUAL( q.top(), 6 );
-    check_q( q, make_test_data( 7 ) );
-}
-
-BOOST_AUTO_TEST_CASE( binomial_heap_merge_carry_before_equal_degrees )
-{
-    // Both forests have degrees 0 and 2. The carry of degree 1
-    // must leave both degree-2 roots available for linking.
-    boost::heap::binomial_heap< int > q, r;
-    fill_q( q, make_test_data( 5 ) );
-    fill_q( r, make_test_data( 5, 5 ) );
-    q.merge( r );
-    check_q( q, make_test_data( 10 ) );
-}
