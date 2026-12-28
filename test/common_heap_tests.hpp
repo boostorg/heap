@@ -10,6 +10,7 @@
 #define COMMON_HEAP_TESTS_HPP_INCLUDED
 
 #include <algorithm>
+#include <memory>
 #include <random>
 #include <vector>
 
@@ -18,7 +19,6 @@
 #include <boost/container/pmr/global_resource.hpp>
 #include <boost/container/pmr/memory_resource.hpp>
 #include <boost/container/pmr/polymorphic_allocator.hpp>
-#include <boost/shared_ptr.hpp>
 #include <boost/type_traits/make_void.hpp>
 
 #include <boost/test/unit_test.hpp>
@@ -479,7 +479,7 @@ template < typename pri_queue >
 void run_leak_check_test( void )
 {
     pri_queue q;
-    q.push( boost::shared_ptr< int >( new int( 0 ) ) );
+    q.push( std::shared_ptr< int >( new int( 0 ) ) );
 }
 
 template < typename pri_queue >
