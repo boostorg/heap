@@ -31,6 +31,7 @@ target_link_libraries(boost_heap
     Boost::iterator
     Boost::parameter
     Boost::throw_exception
+    Boost::type_traits
 )
 
 if (CMAKE_VERSION VERSION_GREATER_EQUAL 3.23 AND BOOST_HEAP_USE_FILE_SET)

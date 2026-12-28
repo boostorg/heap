@@ -19,6 +19,7 @@
 #include <boost/container/pmr/memory_resource.hpp>
 #include <boost/container/pmr/polymorphic_allocator.hpp>
 #include <boost/shared_ptr.hpp>
+#include <boost/type_traits/make_void.hpp>
 
 #include <boost/test/unit_test.hpp>
 #include <boost/test/unit_test_log.hpp>
