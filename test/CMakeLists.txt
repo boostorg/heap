@@ -46,6 +46,7 @@ foreach(Test ${Tests})
               Boost::unit_test_framework
               Boost::container
               Boost::mpl
+              Boost::type_traits
               boost_heap_test_common)
 
     source_group( TREE "${CMAKE_CURRENT_SOURCE_DIR}" FILES ${Test}.cpp)
