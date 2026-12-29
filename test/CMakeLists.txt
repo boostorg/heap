@@ -63,3 +63,25 @@ foreach(Test ${Tests})
         add_dependencies(boost_heap_all_tests boost_heap-${Test} )
     endif()
 endforeach()
+
+# Every header, including detail/*, must build in isolation.
+file(GLOB_RECURSE HeapHeaders RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/../include/boost/heap"
+    CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../include/boost/heap/*.hpp")
+
+foreach(Header IN LISTS HeapHeaders)
+    string(REPLACE "/" "-" HeaderTarget "${Header}")
+    string(REPLACE ".hpp" "" HeaderTarget "${HeaderTarget}")
+
+    boost_test(
+        TYPE compile
+        PREFIX boost_heap_hdr
+        NAME ${HeaderTarget}
+        SOURCES ${CMAKE_CURRENT_SOURCE_DIR}/self_contained_header.cpp
+        LINK_LIBRARIES Boost::heap
+        COMPILE_DEFINITIONS "BOOST_HEAP_TEST_HEADER=${Header}"
+    )
+
+    if (TARGET boost_heap_hdr-${HeaderTarget})
+        add_dependencies(boost_heap_all_tests boost_heap_hdr-${HeaderTarget})
+    endif()
+endforeach()
