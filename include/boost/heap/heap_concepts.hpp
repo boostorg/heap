@@ -39,7 +39,6 @@ struct PriorityQueue : boost::ForwardContainer< C >
         c.clear();
         a = c.get_allocator();
 
-        typename PriorityQueue::value_type v;
         c.push( v );
 
         v = c.top();
@@ -81,7 +80,6 @@ struct MutablePriorityQueue : PriorityQueue< C >
     {
         BOOST_CONCEPT_ASSERT( (boost::Assignable< typename MutablePriorityQueue::handle_type >));
 
-        typename MutablePriorityQueue::value_type  v;
         typename MutablePriorityQueue::handle_type h  = c.push( v );
         typename MutablePriorityQueue::handle_type h2 = c.push( v );
         c.update( h, v );
@@ -99,6 +97,7 @@ struct MutablePriorityQueue : PriorityQueue< C >
     }
 
     C    c;
+    typename C::value_type v;
     bool equal, not_equal;
 };
 
