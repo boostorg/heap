@@ -106,7 +106,7 @@ void heap_merge( Heap1& lhs, Heap2& rhs )
     BOOST_CONCEPT_ASSERT( (boost::heap::PriorityQueue< Heap2 >));
 
     // if this assertion is triggered, the value_compare types are incompatible
-    BOOST_STATIC_ASSERT( ( std::is_same< typename Heap1::value_compare, typename Heap2::value_compare >::value ) );
+    static_assert( std::is_same< typename Heap1::value_compare, typename Heap2::value_compare >::value );
 
     const bool same_heaps = std::is_same< Heap1, Heap2 >::value;
 

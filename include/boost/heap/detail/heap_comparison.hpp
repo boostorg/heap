@@ -9,11 +9,11 @@
 #ifndef BOOST_HEAP_DETAIL_HEAP_COMPARISON_HPP
 #define BOOST_HEAP_DETAIL_HEAP_COMPARISON_HPP
 
+#include <type_traits>
+
 #include <boost/assert.hpp>
 #include <boost/concept/assert.hpp>
 #include <boost/heap/heap_concepts.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/conditional.hpp>
 
 #ifdef BOOST_HEAP_SANITYCHECKS
 #    define BOOST_HEAP_ASSERT BOOST_ASSERT
@@ -57,7 +57,7 @@ struct heap_equivalence_copy
         BOOST_CONCEPT_ASSERT( (boost::heap::PriorityQueue< Heap2 >));
 
         // if this assertion is triggered, the value_compare types are incompatible
-        BOOST_STATIC_ASSERT( ( std::is_same< typename Heap1::value_compare, typename Heap2::value_compare >::value ) );
+        static_assert( std::is_same< typename Heap1::value_compare, typename Heap2::value_compare >::value );
 
         if ( Heap1::constant_time_size && Heap2::constant_time_size )
             if ( lhs.size() != rhs.size() )
@@ -98,7 +98,7 @@ struct heap_equivalence_iteration
         BOOST_CONCEPT_ASSERT( (boost::heap::PriorityQueue< Heap2 >));
 
         // if this assertion is triggered, the value_compare types are incompatible
-        BOOST_STATIC_ASSERT( ( std::is_same< typename Heap1::value_compare, typename Heap2::value_compare >::value ) );
+        static_assert( std::is_same< typename Heap1::value_compare, typename Heap2::value_compare >::value );
 
         if ( Heap1::constant_time_size && Heap2::constant_time_size )
             if ( lhs.size() != rhs.size() )

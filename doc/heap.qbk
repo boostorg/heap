@@ -277,7 +277,7 @@ the order of nodes of the same priority is undefined, if it is configured as *st
 their insertion time.
 
 Stability is achieved by associating an integer version count with each value in order to distinguish values with the same node.
-The type of this version count defaults to =boost::uintmax_t=, which is at least 64bit on most systems. However it can be
+The type of this version count defaults to =std::uintmax_t=, which is at least 64bit on most systems. However it can be
 configured to use a different type using the [classref boost::heap::stability_counter_type] template argument.
 
 [warning The stability counter is prone to integer overflows. If an overflow occurs during a =push()= call, the operation
@@ -361,7 +361,7 @@ _heap_ provides the following data structures:
 
 [section Data Structure Configuration]
 
-The data structures can be configured with [@boost:/libs/parameter/doc/html/index.html Boost.Parameter]-style templates.
+The data structures can be configured with template options, which may be given in any order.
 
 [variablelist
     [[[classref boost::heap::compare]]
@@ -382,7 +382,7 @@ The data structures can be configured with [@boost:/libs/parameter/doc/html/inde
      ]
     ]
     [[[classref boost::heap::stability_counter_type]]
-     [Configures the integer type used for the stability counter, optional (defaults to =boost::heap::stability_counter_type<boost::uintmax_t>=).
+     [Configures the integer type used for the stability counter, optional (defaults to =boost::heap::stability_counter_type<std::uintmax_t>=).
       For more details, consult the [link heap.concepts.stability Stability] section.
      ]
     ]

@@ -17,4 +17,5 @@ jobs:
   boost-ci:
     uses: boostorg/boost-ci/.github/workflows/reusable.yml@master
     with:
-      exclude_cxxstd: '98,03,0x,11'
+      exclude_cxxstd: '98,03,0x,11,14'
+      exclude_compiler: 'gcc-5,gcc-6'

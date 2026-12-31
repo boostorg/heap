@@ -39,7 +39,7 @@ struct PriorityQueue : boost::ForwardContainer< C >
         c.clear();
         a = c.get_allocator();
 
-        typename PriorityQueue::value_type v;
+        typename PriorityQueue::value_type v {};
         c.push( v );
 
         v = c.top();

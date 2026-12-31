@@ -10,6 +10,7 @@
 #define BOOST_HEAP_PRIORITY_QUEUE_HPP
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -26,14 +27,6 @@
 
 
 namespace boost { namespace heap {
-namespace detail {
-
-typedef parameter::parameters< boost::parameter::optional< tag::allocator >,
-                               boost::parameter::optional< tag::compare >,
-                               boost::parameter::optional< tag::stable >,
-                               boost::parameter::optional< tag::stability_counter_type > >
-    priority_queue_signature;
-} // namespace detail
 
 /**
  * \class priority_queue
@@ -46,28 +39,19 @@ typedef parameter::parameters< boost::parameter::optional< tag::allocator >,
  * The container supports the following options:
  * - \c boost::heap::compare<>, defaults to \c compare<std::less<T> >
  * - \c boost::heap::stable<>, defaults to \c stable<false>
- * - \c boost::heap::stability_counter_type<>, defaults to \c stability_counter_type<boost::uintmax_t>
+ * - \c boost::heap::stability_counter_type<>, defaults to \c stability_counter_type<std::uintmax_t>
  * - \c boost::heap::allocator<>, defaults to \c allocator<std::allocator<T> >
  *
  */
-#ifdef BOOST_DOXYGEN_INVOKED
-template < class T, class... Options >
-#else
-template < typename T,
-           class A0 = boost::parameter::void_,
-           class A1 = boost::parameter::void_,
-           class A2 = boost::parameter::void_,
-           class A3 = boost::parameter::void_ >
-#endif
-class priority_queue :
-    private detail::make_heap_base< T, typename detail::priority_queue_signature::bind< A0, A1, A2, A3 >::type, false >::type
+template < typename T, class... Options >
+class priority_queue : private detail::make_heap_base< T, detail::options< Options... >, false >::type
 {
-    typedef detail::make_heap_base< T, typename detail::priority_queue_signature::bind< A0, A1, A2, A3 >::type, false >
-        heap_base_maker;
+    typedef detail::make_heap_base< T, detail::options< Options... >, false > heap_base_maker;
 
     typedef typename heap_base_maker::type  super_t;
     typedef typename super_t::internal_type internal_type;
-    typedef typename boost::allocator_rebind< typename heap_base_maker::allocator_argument, internal_type >::type
+    typedef
+        typename std::allocator_traits< typename heap_base_maker::allocator_argument >::template rebind_alloc< internal_type >
                                                                   internal_type_allocator;
     typedef std::vector< internal_type, internal_type_allocator > container_type;
 
@@ -277,7 +261,7 @@ public:
      *
      * \deprecated Use \c std::swap instead.
      * */
-    BOOST_DEPRECATED( "Use std::swap instead" )
+    [[deprecated( "Use std::swap instead" )]]
     void swap( priority_queue& rhs ) noexcept( std::is_nothrow_move_constructible< super_t >::value
                                                && std::is_nothrow_move_assignable< super_t >::value )
     {

@@ -14,6 +14,7 @@
  */
 
 #include <list>
+#include <memory>
 #include <utility>
 
 #include <boost/heap/detail/heap_utils.hpp>
@@ -46,7 +47,8 @@ public:
 private:
     typedef std::pair< value_type, size_type > node_type;
 
-    typedef std::list< node_type, typename boost::allocator_rebind< allocator_type, node_type >::type > object_list;
+    typedef std::list< node_type, typename std::allocator_traits< allocator_type >::template rebind_alloc< node_type > >
+        object_list;
 
     typedef typename object_list::iterator       list_iterator;
     typedef typename object_list::const_iterator const_list_iterator;
@@ -320,9 +322,10 @@ public:
             }
         }
 
-        std::priority_queue< iterator,
-                             std::vector< iterator, typename boost::allocator_rebind< allocator_type, iterator >::type >,
-                             compare_by_internal_value >
+        std::priority_queue<
+            iterator,
+            std::vector< iterator, typename std::allocator_traits< allocator_type >::template rebind_alloc< iterator > >,
+            compare_by_internal_value >
                                               unvisited_nodes;
         const priority_queue_mutable_wrapper* q_;
     };

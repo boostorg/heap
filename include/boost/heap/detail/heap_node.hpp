@@ -9,11 +9,11 @@
 #ifndef BOOST_HEAP_DETAIL_HEAP_NODE_HPP
 #define BOOST_HEAP_DETAIL_HEAP_NODE_HPP
 
+#include <memory>
+#include <type_traits>
+
 #include <boost/assert.hpp>
-#include <boost/core/allocator_access.hpp>
 #include <boost/intrusive/list.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/conditional.hpp>
 
 #ifdef BOOST_HEAP_SANITYCHECKS
 #    define BOOST_HEAP_ASSERT BOOST_ASSERT
@@ -129,7 +129,7 @@ private:
 template < typename Node, typename NodeBase, typename Alloc >
 struct node_disposer
 {
-    typedef typename boost::allocator_pointer< Alloc >::type node_pointer;
+    typedef typename std::allocator_traits< Alloc >::pointer node_pointer;
 
     node_disposer( Alloc& alloc ) :
         alloc_( alloc )
@@ -187,7 +187,7 @@ public:
 
     size_type child_count( void ) const
     {
-        BOOST_STATIC_ASSERT( constant_time_child_size );
+        static_assert( constant_time_child_size );
         return children.size();
     }
 

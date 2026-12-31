@@ -9,13 +9,13 @@
 #ifndef BOOST_HEAP_DETAIL_STABLE_HEAP_HPP
 #define BOOST_HEAP_DETAIL_STABLE_HEAP_HPP
 
+#include <cstdint>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
 
-#include <boost/core/allocator_access.hpp>
-#include <boost/cstdint.hpp>
 #include <boost/iterator/iterator_adaptor.hpp>
 #include <boost/throw_exception.hpp>
 
@@ -118,7 +118,7 @@ struct size_holder< false, SizeType >
     {}
 };
 
-template < typename T, typename Cmp, bool constant_time_size, typename StabilityCounterType = boost::uintmax_t, bool stable = false >
+template < typename T, typename Cmp, bool constant_time_size, typename StabilityCounterType = std::uintmax_t, bool stable = false >
 struct heap_base : Cmp, size_holder< constant_time_size, size_t >
 {
     typedef StabilityCounterType                      stability_counter_type;
@@ -434,15 +434,14 @@ private:
     }
 };
 
-template < typename T, typename Parspec, bool constant_time_size >
+template < typename T, typename Options, bool constant_time_size >
 struct make_heap_base
 {
-    typedef typename parameter::binding< Parspec, tag::compare, std::less< T > >::type        compare_argument;
-    typedef typename parameter::binding< Parspec, tag::allocator, std::allocator< T > >::type allocator_argument;
-    typedef
-        typename parameter::binding< Parspec, tag::stability_counter_type, boost::uintmax_t >::type stability_counter_type;
+    typedef typename type_option< compare, std::less< T >, Options >::type                compare_argument;
+    typedef typename type_option< allocator, std::allocator< T >, Options >::type         allocator_argument;
+    typedef typename type_option< stability_counter_type, std::uintmax_t, Options >::type stability_counter_type;
 
-    static const bool is_stable = extract_stable< Parspec >::value;
+    static const bool is_stable = extract_stable< Options >::value;
 
     typedef heap_base< T, compare_argument, constant_time_size, stability_counter_type, is_stable > type;
 };
@@ -451,12 +450,12 @@ struct make_heap_base
 template < typename Alloc >
 struct extract_allocator_types
 {
-    typedef typename boost::allocator_size_type< Alloc >::type       size_type;
-    typedef typename boost::allocator_difference_type< Alloc >::type difference_type;
+    typedef typename std::allocator_traits< Alloc >::size_type       size_type;
+    typedef typename std::allocator_traits< Alloc >::difference_type difference_type;
     typedef typename Alloc::value_type&                              reference;
     typedef typename Alloc::value_type const&                        const_reference;
-    typedef typename boost::allocator_pointer< Alloc >::type         pointer;
-    typedef typename boost::allocator_const_pointer< Alloc >::type   const_pointer;
+    typedef typename std::allocator_traits< Alloc >::pointer         pointer;
+    typedef typename std::allocator_traits< Alloc >::const_pointer   const_pointer;
 };
 
 

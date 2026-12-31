@@ -10,6 +10,7 @@
 #define BOOST_HEAP_PAIRING_HEAP_HPP
 
 #include <algorithm>
+#include <memory>
 #include <type_traits>
 #include <utility>
 
@@ -39,25 +40,17 @@
 namespace boost { namespace heap {
 namespace detail {
 
-typedef parameter::parameters< boost::parameter::optional< tag::allocator >,
-                               boost::parameter::optional< tag::compare >,
-                               boost::parameter::optional< tag::stable >,
-                               boost::parameter::optional< tag::constant_time_size >,
-                               boost::parameter::optional< tag::stability_counter_type > >
-    pairing_heap_signature;
-
-template < typename T, typename Parspec >
+template < typename T, typename Options >
 struct make_pairing_heap_base
 {
-    static const bool constant_time_size
-        = parameter::binding< Parspec, tag::constant_time_size, std::true_type >::type::value;
-    typedef typename detail::make_heap_base< T, Parspec, constant_time_size >::type               base_type;
-    typedef typename detail::make_heap_base< T, Parspec, constant_time_size >::allocator_argument allocator_argument;
-    typedef typename detail::make_heap_base< T, Parspec, constant_time_size >::compare_argument   compare_argument;
+    static const bool constant_time_size = bool_option< ::boost::heap::constant_time_size, true, Options >::value;
+    typedef typename detail::make_heap_base< T, Options, constant_time_size >::type               base_type;
+    typedef typename detail::make_heap_base< T, Options, constant_time_size >::allocator_argument allocator_argument;
+    typedef typename detail::make_heap_base< T, Options, constant_time_size >::compare_argument   compare_argument;
 
     typedef heap_node< typename base_type::internal_type, false > node_type;
 
-    typedef typename boost::allocator_rebind< allocator_argument, node_type >::type allocator_type;
+    typedef typename std::allocator_traits< allocator_argument >::template rebind_alloc< node_type > allocator_type;
 
     struct type : base_type, allocator_type
     {
@@ -113,28 +106,18 @@ struct make_pairing_heap_base
  * The container supports the following options:
  * - \c boost::heap::compare<>, defaults to \c compare<std::less<T> >
  * - \c boost::heap::stable<>, defaults to \c stable<false>
- * - \c boost::heap::stability_counter_type<>, defaults to \c stability_counter_type<boost::uintmax_t>
+ * - \c boost::heap::stability_counter_type<>, defaults to \c stability_counter_type<std::uintmax_t>
  * - \c boost::heap::allocator<>, defaults to \c allocator<std::allocator<T> >
  * - \c boost::heap::constant_time_size<>, defaults to \c constant_time_size<true>
  *
  *
  */
-#ifdef BOOST_DOXYGEN_INVOKED
-template < class T, class... Options >
-#else
-template < typename T,
-           class A0 = boost::parameter::void_,
-           class A1 = boost::parameter::void_,
-           class A2 = boost::parameter::void_,
-           class A3 = boost::parameter::void_,
-           class A4 = boost::parameter::void_ >
-#endif
-class pairing_heap :
-    private detail::make_pairing_heap_base< T, typename detail::pairing_heap_signature::bind< A0, A1, A2, A3, A4 >::type >::type
+template < typename T, class... Options >
+class pairing_heap : private detail::make_pairing_heap_base< T, detail::options< Options... > >::type
 {
-    typedef typename detail::pairing_heap_signature::bind< A0, A1, A2, A3, A4 >::type bound_args;
-    typedef detail::make_pairing_heap_base< T, bound_args >                           base_maker;
-    typedef typename base_maker::type                                                 super_t;
+    typedef detail::options< Options... >                   bound_args;
+    typedef detail::make_pairing_heap_base< T, bound_args > base_maker;
+    typedef typename base_maker::type                       super_t;
 
     typedef typename super_t::internal_type         internal_type;
     typedef typename super_t::size_holder_type      size_holder;
@@ -154,8 +137,8 @@ private:
         typedef typename base_maker::compare_argument value_compare;
         typedef typename base_maker::allocator_type   allocator_type;
 
-        typedef typename boost::allocator_pointer< allocator_type >::type       node_pointer;
-        typedef typename boost::allocator_const_pointer< allocator_type >::type const_node_pointer;
+        typedef typename std::allocator_traits< allocator_type >::pointer       node_pointer;
+        typedef typename std::allocator_traits< allocator_type >::const_pointer const_node_pointer;
 
         typedef detail::heap_node_list                  node_list_type;
         typedef typename node_list_type::iterator       node_list_iterator;
@@ -302,7 +285,7 @@ public:
     size_type max_size( void ) const
     {
         const allocator_type& alloc = *this;
-        return boost::allocator_max_size( alloc );
+        return std::allocator_traits< allocator_type >::max_size( alloc );
     }
 
     /// \copydoc boost::heap::priority_queue::clear
@@ -326,7 +309,7 @@ public:
     }
 
     /// \copydoc boost::heap::priority_queue::swap
-    BOOST_DEPRECATED( "Use std::swap instead" )
+    [[deprecated( "Use std::swap instead" )]]
     void swap( pairing_heap& rhs ) noexcept( std::is_nothrow_move_constructible< pairing_heap >::value
                                              && std::is_nothrow_move_assignable< pairing_heap >::value )
     {

@@ -10,6 +10,7 @@
 #define BOOST_HEAP_D_ARY_HEAP_HPP
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 #include <vector>
 
@@ -45,14 +46,6 @@ struct nop_index_updater
     {}
 };
 
-typedef parameter::parameters< boost::parameter::required< tag::arity >,
-                               boost::parameter::optional< tag::allocator >,
-                               boost::parameter::optional< tag::compare >,
-                               boost::parameter::optional< tag::stable >,
-                               boost::parameter::optional< tag::stability_counter_type >,
-                               boost::parameter::optional< tag::constant_time_size > >
-    d_ary_heap_signature;
-
 
 /* base class for d-ary heap */
 template < typename T, class BoundArgs, class IndexUpdater >
@@ -69,7 +62,8 @@ class d_ary_heap :
     typedef typename heap_base_maker::type  super_t;
     typedef typename super_t::internal_type internal_type;
 
-    typedef typename boost::allocator_rebind< typename heap_base_maker::allocator_argument, internal_type >::type
+    typedef
+        typename std::allocator_traits< typename heap_base_maker::allocator_argument >::template rebind_alloc< internal_type >
                                                                   internal_type_allocator;
     typedef std::vector< internal_type, internal_type_allocator > container_type;
     typedef typename container_type::const_iterator               container_iterator;
@@ -78,7 +72,7 @@ class d_ary_heap :
 
     container_type q_;
 
-    static const unsigned int D = parameter::binding< BoundArgs, tag::arity >::type::value;
+    static const unsigned int D = uint_option< ::boost::heap::arity, BoundArgs >::value;
 
     template < typename Heap1, typename Heap2 >
     friend struct heap_merge_emulate;
@@ -346,12 +340,11 @@ private:
     struct rebind
     {
         typedef d_ary_heap< U,
-                            typename d_ary_heap_signature::bind<
-                                boost::heap::stable< heap_base_maker::is_stable >,
-                                boost::heap::stability_counter_type< typename heap_base_maker::stability_counter_type >,
-                                boost::heap::arity< D >,
-                                boost::heap::compare< V >,
-                                boost::heap::allocator< W > >::type,
+                            options< boost::heap::stable< heap_base_maker::is_stable >,
+                                     boost::heap::stability_counter_type< typename heap_base_maker::stability_counter_type >,
+                                     boost::heap::arity< D >,
+                                     boost::heap::compare< V >,
+                                     boost::heap::allocator< W > >,
                             X >
             other;
     };
@@ -425,27 +418,16 @@ struct select_dary_heap
  * - \c boost::heap::arity<>, required
  * - \c boost::heap::compare<>, defaults to \c compare<std::less<T> >
  * - \c boost::heap::stable<>, defaults to \c stable<false>
- * - \c boost::heap::stability_counter_type<>, defaults to \c stability_counter_type<boost::uintmax_t>
+ * - \c boost::heap::stability_counter_type<>, defaults to \c stability_counter_type<std::uintmax_t>
  * - \c boost::heap::allocator<>, defaults to \c allocator<std::allocator<T> >
  * - \c boost::heap::mutable_<>, defaults to \c mutable_<false>
  *
  */
-#ifdef BOOST_DOXYGEN_INVOKED
-template < class T, class... Options >
-#else
-template < typename T,
-           class A0 = boost::parameter::void_,
-           class A1 = boost::parameter::void_,
-           class A2 = boost::parameter::void_,
-           class A3 = boost::parameter::void_,
-           class A4 = boost::parameter::void_,
-           class A5 = boost::parameter::void_ >
-#endif
-class d_ary_heap :
-    public detail::select_dary_heap< T, typename detail::d_ary_heap_signature::bind< A0, A1, A2, A3, A4, A5 >::type >::type
+template < typename T, class... Options >
+class d_ary_heap : public detail::select_dary_heap< T, detail::options< Options... > >::type
 {
-    typedef typename detail::d_ary_heap_signature::bind< A0, A1, A2, A3, A4, A5 >::type bound_args;
-    typedef typename detail::select_dary_heap< T, bound_args >::type                    super_t;
+    typedef detail::options< Options... >                            bound_args;
+    typedef typename detail::select_dary_heap< T, bound_args >::type super_t;
 
     template < typename Heap1, typename Heap2 >
     friend struct heap_merge_emulate;
@@ -617,7 +599,7 @@ public:
      * */
     void update( handle_type handle, const_reference v )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         super_t::update( handle, v );
     }
 
@@ -632,7 +614,7 @@ public:
      * */
     void update( handle_type handle )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         super_t::update( handle );
     }
 
@@ -647,7 +629,7 @@ public:
      * */
     void increase( handle_type handle, const_reference v )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         super_t::increase( handle, v );
     }
 
@@ -663,7 +645,7 @@ public:
      * */
     void increase( handle_type handle )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         super_t::increase( handle );
     }
 
@@ -678,7 +660,7 @@ public:
      * */
     void decrease( handle_type handle, const_reference v )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         super_t::decrease( handle, v );
     }
 
@@ -694,7 +676,7 @@ public:
      * */
     void decrease( handle_type handle )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         super_t::decrease( handle );
     }
 
@@ -707,7 +689,7 @@ public:
      * */
     void erase( handle_type handle )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         super_t::erase( handle );
     }
 
@@ -720,7 +702,7 @@ public:
      * */
     static handle_type s_handle_from_iterator( iterator const& it )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         return super_t::s_handle_from_iterator( it );
     }
 
@@ -731,7 +713,7 @@ public:
     }
 
     /// \copydoc boost::heap::priority_queue::swap
-    BOOST_DEPRECATED( "Use std::swap instead" )
+    [[deprecated( "Use std::swap instead" )]]
     void swap( d_ary_heap& rhs )
     {
         do_swap( rhs );
