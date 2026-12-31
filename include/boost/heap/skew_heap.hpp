@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <array>
+#include <memory>
 #include <type_traits>
 #include <utility>
 
@@ -162,32 +163,22 @@ struct skew_heap_node : parent_holder< skew_heap_node< value_type, store_parent_
 };
 
 
-typedef parameter::parameters< boost::parameter::optional< tag::allocator >,
-                               boost::parameter::optional< tag::compare >,
-                               boost::parameter::optional< tag::stable >,
-                               boost::parameter::optional< tag::store_parent_pointer >,
-                               boost::parameter::optional< tag::stability_counter_type >,
-                               boost::parameter::optional< tag::constant_time_size >,
-                               boost::parameter::optional< tag::mutable_ > >
-    skew_heap_signature;
-
 template < typename T, typename BoundArgs >
 struct make_skew_heap_base
 {
-    static const bool constant_time_size
-        = parameter::binding< BoundArgs, tag::constant_time_size, std::true_type >::type::value;
+    static const bool constant_time_size = bool_option< ::boost::heap::constant_time_size, true, BoundArgs >::value;
 
     typedef typename make_heap_base< T, BoundArgs, constant_time_size >::type               base_type;
     typedef typename make_heap_base< T, BoundArgs, constant_time_size >::allocator_argument allocator_argument;
     typedef typename make_heap_base< T, BoundArgs, constant_time_size >::compare_argument   compare_argument;
 
-    static const bool is_mutable = extract_mutable< BoundArgs >::value;
-    static const bool store_parent_pointer
-        = parameter::binding< BoundArgs, tag::store_parent_pointer, boost::false_type >::type::value || is_mutable;
+    static const bool is_mutable           = extract_mutable< BoundArgs >::value;
+    static const bool store_parent_pointer = bool_option< ::boost::heap::store_parent_pointer, false, BoundArgs >::value
+                                             || is_mutable;
 
     typedef skew_heap_node< typename base_type::internal_type, store_parent_pointer > node_type;
 
-    typedef typename boost::allocator_rebind< allocator_argument, node_type >::type allocator_type;
+    typedef typename std::allocator_traits< allocator_argument >::template rebind_alloc< node_type > allocator_type;
 
     struct type : base_type, allocator_type
     {
@@ -238,7 +229,7 @@ struct make_skew_heap_base
  * The container supports the following options:
  * - \c boost::heap::compare<>, defaults to \c compare<std::less<T> >
  * - \c boost::heap::stable<>, defaults to \c stable<false>
- * - \c boost::heap::stability_counter_type<>, defaults to \c stability_counter_type<boost::uintmax_t>
+ * - \c boost::heap::stability_counter_type<>, defaults to \c stability_counter_type<std::uintmax_t>
  * - \c boost::heap::allocator<>, defaults to \c allocator<std::allocator<T> >
  * - \c boost::heap::constant_time_size<>, defaults to \c constant_time_size<true>
  * - \c boost::heap::store_parent_pointer<>, defaults to \c store_parent_pointer<true>. Maintaining a parent pointer
@@ -246,24 +237,12 @@ struct make_skew_heap_base
  * - \c boost::heap::mutable<>, defaults to \c mutable<false>.
  *
  */
-#ifdef BOOST_DOXYGEN_INVOKED
-template < class T, class... Options >
-#else
-template < typename T,
-           class A0 = boost::parameter::void_,
-           class A1 = boost::parameter::void_,
-           class A2 = boost::parameter::void_,
-           class A3 = boost::parameter::void_,
-           class A4 = boost::parameter::void_,
-           class A5 = boost::parameter::void_,
-           class A6 = boost::parameter::void_ >
-#endif
-class skew_heap :
-    private detail::make_skew_heap_base< T, typename detail::skew_heap_signature::bind< A0, A1, A2, A3, A4, A5, A6 >::type >::type
+template < typename T, class... Options >
+class skew_heap : private detail::make_skew_heap_base< T, detail::options< Options... > >::type
 {
-    typedef typename detail::skew_heap_signature::bind< A0, A1, A2, A3, A4, A5, A6 >::type bound_args;
-    typedef detail::make_skew_heap_base< T, bound_args >                                   base_maker;
-    typedef typename base_maker::type                                                      super_t;
+    typedef detail::options< Options... >                bound_args;
+    typedef detail::make_skew_heap_base< T, bound_args > base_maker;
+    typedef typename base_maker::type                    super_t;
 
     typedef typename super_t::internal_type         internal_type;
     typedef typename super_t::size_holder_type      size_holder;
@@ -281,8 +260,8 @@ class skew_heap :
         typedef typename base_maker::allocator_type   allocator_type;
 
         typedef typename base_maker::node_type                                  node;
-        typedef typename boost::allocator_pointer< allocator_type >::type       node_pointer;
-        typedef typename boost::allocator_const_pointer< allocator_type >::type const_node_pointer;
+        typedef typename std::allocator_traits< allocator_type >::pointer       node_pointer;
+        typedef typename std::allocator_traits< allocator_type >::const_pointer const_node_pointer;
 
         typedef detail::value_extractor< value_type, internal_type, super_t > value_extractor;
 
@@ -454,7 +433,7 @@ public:
     size_type max_size( void ) const
     {
         const allocator_type& alloc = *this;
-        return boost::allocator_max_size( alloc );
+        return std::allocator_traits< allocator_type >::max_size( alloc );
     }
 
     /// \copydoc boost::heap::priority_queue::clear
@@ -478,7 +457,7 @@ public:
     }
 
     /// \copydoc boost::heap::priority_queue::swap
-    BOOST_DEPRECATED( "Use std::swap instead" )
+    [[deprecated( "Use std::swap instead" )]]
     void swap( skew_heap& rhs ) noexcept( std::is_nothrow_move_constructible< skew_heap >::value
                                           && std::is_nothrow_move_assignable< skew_heap >::value )
     {
@@ -628,7 +607,7 @@ public:
      * */
     void erase( handle_type object )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         node_pointer this_node = object.node_;
 
         unlink_node( this_node );
@@ -648,7 +627,7 @@ public:
      * */
     void update( handle_type handle, const_reference v )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         if ( super_t::operator()( super_t::get_value( handle.node_->value ), v ) )
             increase( handle, v );
         else
@@ -664,7 +643,7 @@ public:
      * */
     void update( handle_type handle )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         node_pointer this_node = handle.node_;
 
         if ( this_node->get_parent() ) {
@@ -686,7 +665,7 @@ public:
      * */
     void increase( handle_type handle, const_reference v )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         handle.node_->value = super_t::make_node( v );
         increase( handle );
     }
@@ -700,7 +679,7 @@ public:
      * */
     void increase( handle_type handle )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         node_pointer this_node = handle.node_;
 
         if ( this_node == root )
@@ -726,7 +705,7 @@ public:
      * */
     void decrease( handle_type handle, const_reference v )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         handle.node_->value = super_t::make_node( v );
         decrease( handle );
     }
@@ -741,7 +720,7 @@ public:
      * */
     void decrease( handle_type handle )
     {
-        BOOST_STATIC_ASSERT( is_mutable );
+        static_assert( is_mutable );
         node_pointer this_node = handle.node_;
 
         unlink_node( this_node );

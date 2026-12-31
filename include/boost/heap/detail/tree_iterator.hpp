@@ -10,13 +10,12 @@
 #define BOOST_HEAP_DETAIL_TREE_ITERATOR_HPP
 
 #include <functional>
+#include <memory>
+#include <queue>
+#include <type_traits>
 #include <vector>
 
-#include <boost/core/allocator_access.hpp>
 #include <boost/iterator/iterator_adaptor.hpp>
-#include <boost/static_assert.hpp>
-#include <boost/type_traits/conditional.hpp>
-#include <queue>
 
 namespace boost { namespace heap { namespace detail {
 
@@ -82,7 +81,7 @@ struct unordered_tree_iterator_storage
         return data_.empty();
     }
 
-    std::vector< HandleType, typename boost::allocator_rebind< Alloc, HandleType >::type > data_;
+    std::vector< HandleType, typename std::allocator_traits< Alloc >::template rebind_alloc< HandleType > > data_;
 };
 
 template < typename ValueType, typename HandleType, typename Alloc, typename ValueCompare, typename ValueExtractor >
@@ -124,9 +123,10 @@ struct ordered_tree_iterator_storage : ValueExtractor
         return data_.empty();
     }
 
-    std::priority_queue< HandleType,
-                         std::vector< HandleType, typename boost::allocator_rebind< Alloc, HandleType >::type >,
-                         compare_values_by_handle >
+    std::priority_queue<
+        HandleType,
+        std::vector< HandleType, typename std::allocator_traits< Alloc >::template rebind_alloc< HandleType > >,
+        compare_values_by_handle >
         data_;
 };
 
@@ -194,7 +194,7 @@ public:
         adaptor_type( 0 ),
         unvisited_nodes( cmp )
     {
-        BOOST_STATIC_ASSERT( ordered_iterator );
+        static_assert( ordered_iterator );
         if ( begin == end )
             return;
 

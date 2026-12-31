@@ -10,11 +10,6 @@
 #define BOOST_HEAP_POLICIES_HPP
 
 #include <boost/concept_check.hpp>
-#include <boost/parameter/aux_/void.hpp>
-#include <boost/parameter/binding.hpp>
-#include <boost/parameter/name.hpp>
-#include <boost/parameter/parameters.hpp>
-#include <boost/parameter/template_keyword.hpp>
 
 #include <type_traits>
 
@@ -23,100 +18,6 @@
 #endif
 
 namespace boost { namespace heap {
-
-#ifndef BOOST_DOXYGEN_INVOKED
-BOOST_PARAMETER_TEMPLATE_KEYWORD( allocator )
-BOOST_PARAMETER_TEMPLATE_KEYWORD( compare )
-
-namespace tag {
-struct stable;
-} // namespace tag
-
-template < bool T >
-struct stable : boost::parameter::template_keyword< tag::stable, std::integral_constant< bool, T > >
-{};
-
-namespace tag {
-struct mutable_;
-} // namespace tag
-
-template < bool T >
-struct mutable_ : boost::parameter::template_keyword< tag::mutable_, std::integral_constant< bool, T > >
-{};
-
-
-namespace tag {
-struct constant_time_size;
-} // namespace tag
-
-template < bool T >
-struct constant_time_size :
-    boost::parameter::template_keyword< tag::constant_time_size, std::integral_constant< bool, T > >
-{};
-
-namespace tag {
-struct store_parent_pointer;
-} // namespace tag
-
-template < bool T >
-struct store_parent_pointer :
-    boost::parameter::template_keyword< tag::store_parent_pointer, std::integral_constant< bool, T > >
-{};
-
-namespace tag {
-struct arity;
-} // namespace tag
-
-template < unsigned int T >
-struct arity : boost::parameter::template_keyword< tag::arity, std::integral_constant< int, T > >
-{};
-
-namespace tag {
-struct objects_per_page;
-} // namespace tag
-
-template < unsigned int T >
-struct objects_per_page : boost::parameter::template_keyword< tag::objects_per_page, std::integral_constant< int, T > >
-{};
-
-BOOST_PARAMETER_TEMPLATE_KEYWORD( stability_counter_type )
-
-namespace detail {
-
-template < typename bound_args, typename tag_type >
-struct has_arg
-{
-    typedef typename boost::parameter::binding< bound_args, tag_type, void >::type type;
-    static const bool                                                              value = !std::is_void< type >::value;
-};
-
-template < typename bound_args >
-struct extract_stable
-{
-    static const bool has_stable = has_arg< bound_args, tag::stable >::value;
-
-    typedef
-        typename std::conditional< has_stable, typename has_arg< bound_args, tag::stable >::type, std::false_type >::type
-            stable_t;
-
-    static const bool value = stable_t::value;
-};
-
-template < typename bound_args >
-struct extract_mutable
-{
-    static const bool has_mutable = has_arg< bound_args, tag::mutable_ >::value;
-
-    typedef
-        typename std::conditional< has_mutable, typename has_arg< bound_args, tag::mutable_ >::type, std::false_type >::type
-            mutable_t;
-
-    static const bool value = mutable_t::value;
-};
-
-} // namespace detail
-
-#else
 
 /** \brief Specifies the predicate for the heap order
  */
@@ -178,7 +79,61 @@ struct store_parent_pointer
 template < unsigned int T >
 struct arity
 {};
-#endif
+
+namespace detail {
+
+template < class... Options >
+struct options
+{};
+
+template < template < bool > class Policy, bool Default, class Options >
+struct bool_option : std::integral_constant< bool, Default >
+{};
+
+template < template < bool > class Policy, bool Default, bool Value, class... Rest >
+struct bool_option< Policy, Default, options< Policy< Value >, Rest... > > : std::integral_constant< bool, Value >
+{};
+
+template < template < bool > class Policy, bool Default, class Other, class... Rest >
+struct bool_option< Policy, Default, options< Other, Rest... > > : bool_option< Policy, Default, options< Rest... > >
+{};
+
+template < template < class > class Policy, class Default, class Options >
+struct type_option
+{
+    typedef Default type;
+};
+
+template < template < class > class Policy, class Default, class T, class... Rest >
+struct type_option< Policy, Default, options< Policy< T >, Rest... > >
+{
+    typedef T type;
+};
+
+template < template < class > class Policy, class Default, class Other, class... Rest >
+struct type_option< Policy, Default, options< Other, Rest... > > : type_option< Policy, Default, options< Rest... > >
+{};
+
+template < template < unsigned int > class Policy, class Options >
+struct uint_option;
+
+template < template < unsigned int > class Policy, unsigned int Value, class... Rest >
+struct uint_option< Policy, options< Policy< Value >, Rest... > > : std::integral_constant< unsigned int, Value >
+{};
+
+template < template < unsigned int > class Policy, class Other, class... Rest >
+struct uint_option< Policy, options< Other, Rest... > > : uint_option< Policy, options< Rest... > >
+{};
+
+template < typename bound_args >
+struct extract_stable : bool_option< ::boost::heap::stable, false, bound_args >
+{};
+
+template < typename bound_args >
+struct extract_mutable : bool_option< ::boost::heap::mutable_, false, bound_args >
+{};
+
+} // namespace detail
 
 }} // namespace boost::heap
 

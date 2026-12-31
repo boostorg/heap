@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <memory>
 #include <random>
+#include <type_traits>
 #include <vector>
 
 #include <boost/concept/assert.hpp>
@@ -19,7 +20,6 @@
 #include <boost/container/pmr/global_resource.hpp>
 #include <boost/container/pmr/memory_resource.hpp>
 #include <boost/container/pmr/polymorphic_allocator.hpp>
-#include <boost/type_traits/make_void.hpp>
 
 #include <boost/test/unit_test.hpp>
 #include <boost/test/unit_test_log.hpp>
@@ -62,43 +62,31 @@ struct has_ordered_iterators : std::false_type
 template < typename T >
 struct has_ordered_iterators<
     T,
-    boost::void_t< decltype( std::declval< T >().ordered_begin() ), decltype( std::declval< T >().ordered_end() ) > > :
+    std::void_t< decltype( std::declval< T >().ordered_begin() ), decltype( std::declval< T >().ordered_end() ) > > :
     std::true_type
 {};
 
-template < typename T >
-using has_ordered_iterators_t = typename has_ordered_iterators< T >::type;
-
-template < typename T >
-using enable_if_has_ordered_iterators_t = typename std::enable_if< has_ordered_iterators< T >::value >::type;
-template < typename T >
-using disable_if_has_ordered_iterators_t = typename std::enable_if< !has_ordered_iterators< T >::value >::type;
-
-
 template < typename pri_queue, typename data_container >
-enable_if_has_ordered_iterators_t< pri_queue > check_q_via_ordered_iterators( pri_queue const&      q,
-                                                                              data_container const& expected )
+void check_q_via_ordered_iterators( pri_queue const& q, data_container const& expected )
 {
-    auto x = q.ordered_begin();
-    auto y = q.ordered_end();
+    if constexpr ( has_ordered_iterators< pri_queue >::value ) {
+        auto x = q.ordered_begin();
+        auto y = q.ordered_end();
 
-    auto a = expected.rbegin();
-    auto b = expected.rend();
+        auto a = expected.rbegin();
+        auto b = expected.rend();
 
-    for ( unsigned int i = 0; i != expected.size(); ++i ) {
-        assert( x != y );
-        BOOST_REQUIRE( x != y );
-        assert( a != b );
-        BOOST_REQUIRE( a != b );
-        BOOST_REQUIRE_EQUAL( *x, *a );
-        ++x;
-        ++a;
+        for ( unsigned int i = 0; i != expected.size(); ++i ) {
+            assert( x != y );
+            BOOST_REQUIRE( x != y );
+            assert( a != b );
+            BOOST_REQUIRE( a != b );
+            BOOST_REQUIRE_EQUAL( *x, *a );
+            ++x;
+            ++a;
+        }
     }
 }
-
-template < typename pri_queue, typename data_container >
-disable_if_has_ordered_iterators_t< pri_queue > check_q_via_ordered_iterators( pri_queue const&, data_container const& )
-{}
 
 template < typename pri_queue, typename data_container >
 void check_q( pri_queue& q, data_container const& expected )
@@ -710,7 +698,6 @@ void pri_queue_test_equal_maxima_top_is_root( void )
     q.emplace( 100 );
     q.emplace( 100 );
 
-#if defined( __cpp_if_constexpr ) && __cpp_if_constexpr >= 201606L
     if constexpr ( has_ordered_iterators< pri_queue >::value ) {
         auto it = q.ordered_begin();
         for ( int i = 0; i != 4; ++i ) {
@@ -719,7 +706,6 @@ void pri_queue_test_equal_maxima_top_is_root( void )
         }
         BOOST_REQUIRE( it == q.ordered_end() );
     }
-#endif
 
     check_q( q, test_data( 4, 100 ) );
 }
