@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <memory>
 #include <random>
+#include <stdexcept>
 #include <vector>
 
 #include <boost/concept/assert.hpp>
@@ -502,6 +503,153 @@ void pri_queue_test_stateful_allocator( void )
         pri_queue r( q );
         check_q( r, data );
     }
+}
+
+
+// Throws from the n-th copy or comparison, and counts the objects that are alive.
+struct throwing_value
+{
+    static int& countdown()
+    {
+        static int value = -1;
+        return value;
+    }
+
+    static int& alive()
+    {
+        static int value = 0;
+        return value;
+    }
+
+    static void maybe_throw()
+    {
+        if ( countdown() >= 0 && countdown()-- == 0 )
+            throw std::runtime_error( "throwing_value" );
+    }
+
+    throwing_value( int i = 0 ) :
+        value( i )
+    {
+        maybe_throw();
+        ++alive();
+    }
+
+    throwing_value( throwing_value const& rhs ) :
+        value( rhs.value )
+    {
+        maybe_throw();
+        ++alive();
+    }
+
+    throwing_value& operator=( throwing_value const& ) = default;
+
+    ~throwing_value()
+    {
+        --alive();
+    }
+
+    friend bool operator<( throwing_value const& lhs, throwing_value const& rhs )
+    {
+        maybe_throw();
+        return lhs.value < rhs.value;
+    }
+
+    int value;
+};
+
+inline int& live_allocations()
+{
+    static int value = 0;
+    return value;
+}
+
+// Counts the allocations that are not released.
+template < typename T >
+struct counting_allocator
+{
+    typedef T value_type;
+
+    counting_allocator() = default;
+
+    template < typename U >
+    counting_allocator( counting_allocator< U > const& )
+    {}
+
+    T* allocate( std::size_t n )
+    {
+        T* ret = std::allocator< T >().allocate( n );
+        ++live_allocations();
+        return ret;
+    }
+
+    void deallocate( T* p, std::size_t n )
+    {
+        --live_allocations();
+        std::allocator< T >().deallocate( p, n );
+    }
+};
+
+// Calls f with a throw at every possible position. Returns the number of calls that threw.
+template < typename Function >
+int for_each_throw( Function f )
+{
+    for ( int i = 0;; ++i ) {
+        throwing_value::countdown() = i;
+        bool const thrown           = f();
+        throwing_value::countdown() = -1;
+        if ( !thrown )
+            return i;
+    }
+}
+
+// pri_queue is a node-based heap of throwing_value that uses counting_allocator.
+template < typename pri_queue >
+void run_throwing_value_tests( void )
+{
+    {
+        pri_queue q;
+        for ( int i = 0; i != test_size; ++i )
+            q.push( throwing_value( i * 7 % test_size ) ); // all values, not in order
+        q.pop();
+
+        int const nodes  = live_allocations();
+        int const values = throwing_value::alive();
+        BOOST_REQUIRE_EQUAL( nodes, int( q.size() ) );
+
+        // copy the heap: all copied nodes are released
+        int thrown = for_each_throw( [ & ] {
+            try {
+                pri_queue r( q );
+                return false;
+            } catch ( std::runtime_error const& ) {
+                BOOST_REQUIRE_EQUAL( live_allocations(), nodes );
+                BOOST_REQUIRE_EQUAL( throwing_value::alive(), values );
+                return true;
+            }
+        } );
+        BOOST_REQUIRE_GE( thrown, int( q.size() ) );
+
+        // push an element that cannot be copied: the heap does not change
+        throwing_value const v( test_size );
+        throwing_value::countdown() = 0;
+        BOOST_REQUIRE_THROW( q.push( v ), std::runtime_error );
+        throwing_value::countdown() = 0;
+        BOOST_REQUIRE_THROW( q.emplace( test_size ), std::runtime_error );
+        throwing_value::countdown() = -1;
+
+        BOOST_REQUIRE_EQUAL( live_allocations(), nodes );
+        BOOST_REQUIRE_EQUAL( throwing_value::alive(), values + 1 );
+        BOOST_REQUIRE_EQUAL( int( q.size() ), nodes );
+
+        for ( int i = test_size - 2; i >= 0; --i ) {
+            BOOST_REQUIRE_EQUAL( q.top().value, i );
+            q.pop();
+        }
+        BOOST_REQUIRE( q.empty() );
+    }
+
+    BOOST_REQUIRE_EQUAL( live_allocations(), 0 );
+    BOOST_REQUIRE_EQUAL( throwing_value::alive(), 0 );
 }
 
 

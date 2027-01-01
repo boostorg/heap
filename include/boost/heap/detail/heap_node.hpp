@@ -9,8 +9,12 @@
 #ifndef BOOST_HEAP_DETAIL_HEAP_NODE_HPP
 #define BOOST_HEAP_DETAIL_HEAP_NODE_HPP
 
+#include <new>
+#include <utility>
+
 #include <boost/assert.hpp>
 #include <boost/core/allocator_access.hpp>
+#include <boost/core/no_exceptions_support.hpp>
 #include <boost/intrusive/list.hpp>
 #include <boost/static_assert.hpp>
 #include <boost/type_traits/conditional.hpp>
@@ -33,15 +37,6 @@ struct heap_node_base :
 {};
 
 typedef bi::list< heap_node_base< false > > heap_node_list;
-
-struct nop_disposer
-{
-    template < typename T >
-    void operator()( T* )
-    {
-        BOOST_HEAP_ASSERT( false );
-    }
-};
 
 template < typename Node, typename HeapBase >
 bool is_heap( const Node* n, typename HeapBase::value_compare const& cmp )
@@ -85,6 +80,24 @@ void destroy_node( Node& node )
 }
 
 
+/* allocates and constructs a node, releases the memory if the constructor throws */
+template < typename Node, typename Alloc, class... Args >
+Node* create_node( Alloc& allocator, Args&&... args )
+{
+    Node* ret = allocator.allocate( 1 );
+    BOOST_TRY
+    {
+        new ( ret ) Node( std::forward< Args >( args )... );
+    }
+    BOOST_CATCH( ... )
+    {
+        allocator.deallocate( ret, 1 );
+        BOOST_RETHROW
+    }
+    BOOST_CATCH_END
+    return ret;
+}
+
 /* node cloner
  *
  * Requires `Clone Constructor':
@@ -104,16 +117,12 @@ struct node_cloner
 
     Node* operator()( NodeBase const& node )
     {
-        Node* ret = allocator.allocate( 1 );
-        new ( ret ) Node( static_cast< Node const& >( node ), allocator );
-        return ret;
+        return create_node< Node >( allocator, static_cast< Node const& >( node ), allocator );
     }
 
     Node* operator()( NodeBase const& node, Node* parent )
     {
-        Node* ret = allocator.allocate( 1 );
-        new ( ret ) Node( static_cast< Node const& >( node ), allocator, parent );
-        return ret;
+        return create_node< Node >( allocator, static_cast< Node const& >( node ), allocator, parent );
     }
 
 private:
@@ -182,7 +191,9 @@ public:
     heap_node( heap_node const& rhs, Alloc& allocator ) :
         value( rhs.value )
     {
-        children.clone_from( rhs.children, node_cloner< heap_node, node_base, Alloc >( allocator ), nop_disposer() );
+        children.clone_from( rhs.children,
+                             node_cloner< heap_node, node_base, Alloc >( allocator ),
+                             node_disposer< heap_node, node_base, Alloc >( allocator ) );
     }
 
     size_type child_count( void ) const
@@ -237,9 +248,7 @@ struct parent_pointing_heap_node : heap_node< value_type >
 
         Node* operator()( typename super_t::node_base const& node )
         {
-            Node* ret = allocator.allocate( 1 );
-            new ( ret ) Node( static_cast< Node const& >( node ), allocator, parent_ );
-            return ret;
+            return create_node< Node >( allocator, static_cast< Node const& >( node ), allocator, parent_ );
         }
 
     private:
@@ -254,7 +263,10 @@ struct parent_pointing_heap_node : heap_node< value_type >
         super_t( static_cast< super_t const& >( rhs ) ),
         parent( parent )
     {
-        super_t::children.clone_from( rhs.children, node_cloner< Alloc >( allocator, this ), nop_disposer() );
+        super_t::children.clone_from(
+            rhs.children,
+            node_cloner< Alloc >( allocator, this ),
+            node_disposer< parent_pointing_heap_node, typename super_t::node_base, Alloc >( allocator ) );
     }
 
     void update_children( void )
@@ -319,7 +331,9 @@ struct marked_heap_node : parent_pointing_heap_node< value_type >
         mark( rhs.mark )
     {
         super_t::parent = parent;
-        super_t::children.clone_from( rhs.children, node_cloner< Alloc >( allocator, this ), nop_disposer() );
+        super_t::children.clone_from( rhs.children,
+                                      node_cloner< Alloc >( allocator, this ),
+                                      node_disposer< marked_heap_node, typename super_t::node_base, Alloc >( allocator ) );
     }
 
     marked_heap_node* get_parent( void )

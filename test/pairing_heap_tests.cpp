@@ -83,6 +83,26 @@ BOOST_AUTO_TEST_CASE( pairing_heap_leak_test )
     run_leak_check_test< pri_queue >();
 }
 
+template < bool stable, bool constant_time_size >
+void run_pairing_heap_throwing_value_test( void )
+{
+    typedef boost::heap::pairing_heap< throwing_value,
+                                       boost::heap::stable< stable >,
+                                       boost::heap::constant_time_size< constant_time_size >,
+                                       boost::heap::allocator< counting_allocator< throwing_value > > >
+        pri_queue;
+
+    run_throwing_value_tests< pri_queue >();
+}
+
+BOOST_AUTO_TEST_CASE( pairing_heap_throwing_value_test )
+{
+    run_pairing_heap_throwing_value_test< false, false >();
+    run_pairing_heap_throwing_value_test< false, true >();
+    run_pairing_heap_throwing_value_test< true, false >();
+    run_pairing_heap_throwing_value_test< true, true >();
+}
+
 BOOST_AUTO_TEST_CASE( pairing_heap_edge_cases )
 {
     typedef boost::heap::pairing_heap< int > pri_queue;

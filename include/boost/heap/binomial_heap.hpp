@@ -326,8 +326,7 @@ public:
     handle_type push( value_type const& v )
     {
         allocator_type& alloc = *this;
-        node_pointer    n     = alloc.allocate( 1 );
-        new ( n ) node_type( super_t::make_node( v ) );
+        node_pointer    n     = detail::create_node< node_type >( alloc, super_t::make_node( v ) );
         return push_node( n );
     }
 
@@ -342,8 +341,8 @@ public:
     handle_type emplace( Args&&... args )
     {
         allocator_type& alloc = *this;
-        node_pointer    n     = alloc.allocate( 1 );
-        new ( n ) node_type( super_t::make_node( std::forward< Args >( args )... ) );
+        node_pointer    n
+            = detail::create_node< node_type >( alloc, super_t::make_node( std::forward< Args >( args )... ) );
         return push_node( n );
     }
 
@@ -732,9 +731,19 @@ try_again:
     {
         BOOST_HEAP_ASSERT( trees.empty() );
         typedef typename node_type::template node_cloner< allocator_type > node_cloner;
-        trees.clone_from( rhs.trees, node_cloner( *this, nullptr ), detail::nop_disposer() );
+        typedef detail::node_disposer< node_type, typename node_list_type::value_type, allocator_type > disposer;
+        trees.clone_from( rhs.trees, node_cloner( *this, nullptr ), disposer( *this ) );
 
-        update_top_element();
+        BOOST_TRY
+        {
+            update_top_element();
+        }
+        BOOST_CATCH( ... )
+        {
+            trees.clear_and_dispose( disposer( *this ) );
+            BOOST_RETHROW
+        }
+        BOOST_CATCH_END
     }
 
     struct force_inf

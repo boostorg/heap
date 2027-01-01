@@ -132,6 +132,26 @@ BOOST_AUTO_TEST_CASE( fibonacci_heap_copy_increase_test )
     }
 }
 
+template < bool stable, bool constant_time_size >
+void run_fibonacci_heap_throwing_value_test( void )
+{
+    typedef boost::heap::fibonacci_heap< throwing_value,
+                                         boost::heap::stable< stable >,
+                                         boost::heap::constant_time_size< constant_time_size >,
+                                         boost::heap::allocator< counting_allocator< throwing_value > > >
+        pri_queue;
+
+    run_throwing_value_tests< pri_queue >();
+}
+
+BOOST_AUTO_TEST_CASE( fibonacci_heap_throwing_value_test )
+{
+    run_fibonacci_heap_throwing_value_test< false, false >();
+    run_fibonacci_heap_throwing_value_test< false, true >();
+    run_fibonacci_heap_throwing_value_test< true, false >();
+    run_fibonacci_heap_throwing_value_test< true, true >();
+}
+
 BOOST_AUTO_TEST_CASE( fibonacci_heap_edge_cases )
 {
     typedef boost::heap::fibonacci_heap< int > pri_queue;

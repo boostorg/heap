@@ -98,9 +98,19 @@ struct skew_heap_node : parent_holder< skew_heap_node< value_type, store_parent_
         value( rhs.value )
     {
         super_t::set_parent( parent );
+        children.fill( 0 );
         node_cloner< skew_heap_node, skew_heap_node, Alloc > cloner( allocator );
-        clone_child( 0, rhs, cloner );
-        clone_child( 1, rhs, cloner );
+        BOOST_TRY
+        {
+            clone_child( 0, rhs, cloner );
+            clone_child( 1, rhs, cloner );
+        }
+        BOOST_CATCH( ... )
+        {
+            clear_subtree( allocator );
+            BOOST_RETHROW
+        }
+        BOOST_CATCH_END
     }
 
     template < typename Cloner >
@@ -108,8 +118,6 @@ struct skew_heap_node : parent_holder< skew_heap_node< value_type, store_parent_
     {
         if ( rhs.children[ index ] )
             children[ index ] = cloner( *rhs.children[ index ], this );
-        else
-            children[ index ] = nullptr;
     }
 
     template < typename Alloc >
@@ -788,11 +796,9 @@ private:
 
     node_pointer push_internal( const_reference v )
     {
-        size_holder::increment();
-
         allocator_type& alloc = *this;
-        node_pointer    n     = alloc.allocate( 1 );
-        new ( n ) node( super_t::make_node( v ) );
+        node_pointer    n     = detail::create_node< node >( alloc, super_t::make_node( v ) );
+        size_holder::increment();
         merge_node( n );
         return n;
     }
@@ -800,11 +806,9 @@ private:
     template < class... Args >
     node_pointer emplace_internal( Args&&... args )
     {
-        size_holder::increment();
-
         allocator_type& alloc = *this;
-        node_pointer    n     = alloc.allocate( 1 );
-        new ( n ) node( super_t::make_node( std::forward< Args >( args )... ) );
+        node_pointer    n = detail::create_node< node >( alloc, super_t::make_node( std::forward< Args >( args )... ) );
+        size_holder::increment();
         merge_node( n );
         return n;
     }
@@ -830,8 +834,7 @@ private:
             return;
 
         allocator_type& alloc = *this;
-        root                  = alloc.allocate( 1 );
-        new ( root ) node( *rhs.root, alloc, nullptr );
+        root = detail::create_node< node >( alloc, static_cast< node const& >( *rhs.root ), alloc, nullptr );
     }
 
     void merge_node( node_pointer other )

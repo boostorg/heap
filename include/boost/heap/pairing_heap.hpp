@@ -354,11 +354,9 @@ public:
      * */
     handle_type push( value_type const& v )
     {
-        size_holder::increment();
-
         allocator_type& alloc = *this;
-        node_pointer    n     = alloc.allocate( 1 );
-        new ( n ) node( super_t::make_node( v ) );
+        node_pointer    n     = detail::create_node< node >( alloc, super_t::make_node( v ) );
+        size_holder::increment();
         merge_node( n );
         return handle_type( n );
     }
@@ -377,11 +375,9 @@ public:
     template < class... Args >
     handle_type emplace( Args&&... args )
     {
-        size_holder::increment();
-
         allocator_type& alloc = *this;
-        node_pointer    n     = alloc.allocate( 1 );
-        new ( n ) node( super_t::make_node( std::forward< Args >( args )... ) );
+        node_pointer    n = detail::create_node< node >( alloc, super_t::make_node( std::forward< Args >( args )... ) );
+        size_holder::increment();
         merge_node( n );
         return handle_type( n );
     }
@@ -665,9 +661,8 @@ private:
         if ( rhs.empty() )
             return;
 
-        root = allocator_type::allocate( 1 );
-
-        new ( root ) node( static_cast< node const& >( *rhs.root ), static_cast< allocator_type& >( *this ) );
+        allocator_type& alloc = *this;
+        root                  = detail::create_node< node >( alloc, static_cast< node const& >( *rhs.root ), alloc );
     }
 
     void merge_node( node_pointer other )
