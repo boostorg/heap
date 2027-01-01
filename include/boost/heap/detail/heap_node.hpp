@@ -227,25 +227,24 @@ struct parent_pointing_heap_node : heap_node< value_type >
         parent( nullptr )
     {}
 
-    template < typename Alloc >
+    template < typename Alloc, typename Node = parent_pointing_heap_node >
     struct node_cloner
     {
-        node_cloner( Alloc& allocator, parent_pointing_heap_node* parent ) :
+        node_cloner( Alloc& allocator, Node* parent ) :
             allocator( allocator ),
             parent_( parent )
         {}
 
-        parent_pointing_heap_node* operator()( typename super_t::node_base const& node )
+        Node* operator()( typename super_t::node_base const& node )
         {
-            parent_pointing_heap_node* ret = allocator.allocate( 1 );
-            new ( ret )
-                parent_pointing_heap_node( static_cast< parent_pointing_heap_node const& >( node ), allocator, parent_ );
+            Node* ret = allocator.allocate( 1 );
+            new ( ret ) Node( static_cast< Node const& >( node ), allocator, parent_ );
             return ret;
         }
 
     private:
-        Alloc&                     allocator;
-        parent_pointing_heap_node* parent_;
+        Alloc& allocator;
+        Node*  parent_;
     };
 
     template < typename Alloc >
@@ -310,6 +309,18 @@ struct marked_heap_node : parent_pointing_heap_node< value_type >
         super_t( std::forward< Args >( args )... ),
         mark( false )
     {}
+
+    template < typename Alloc >
+    using node_cloner = typename super_t::template node_cloner< Alloc, marked_heap_node >;
+
+    template < typename Alloc >
+    marked_heap_node( marked_heap_node const& rhs, Alloc& allocator, marked_heap_node* parent ) :
+        super_t( rhs.value ),
+        mark( rhs.mark )
+    {
+        super_t::parent = parent;
+        super_t::children.clone_from( rhs.children, node_cloner< Alloc >( allocator, this ), nop_disposer() );
+    }
 
     marked_heap_node* get_parent( void )
     {

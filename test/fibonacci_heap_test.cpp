@@ -9,6 +9,10 @@
 #define BOOST_TEST_MAIN
 #include <boost/test/unit_test.hpp>
 
+#include <cstring>
+#include <iterator>
+#include <memory>
+
 #include <boost/heap/fibonacci_heap.hpp>
 
 #include "common_heap_tests.hpp"
@@ -81,6 +85,51 @@ BOOST_AUTO_TEST_CASE( fibonacci_heap_leak_test )
 {
     typedef boost::heap::fibonacci_heap< std::shared_ptr< int > > pri_queue;
     run_leak_check_test< pri_queue >();
+}
+
+// Fills the memory it returns, so that a member without an initializer has an invalid value.
+template < typename T >
+struct filling_allocator
+{
+    typedef T value_type;
+
+    filling_allocator() = default;
+
+    template < typename U >
+    filling_allocator( filling_allocator< U > const& )
+    {}
+
+    T* allocate( std::size_t n )
+    {
+        T* ret = std::allocator< T >().allocate( n );
+        std::memset( static_cast< void* >( ret ), 0xff, n * sizeof( T ) );
+        return ret;
+    }
+
+    void deallocate( T* p, std::size_t n )
+    {
+        std::allocator< T >().deallocate( p, n );
+    }
+};
+
+// Sanitizers report the use of an uninitialized node member.
+BOOST_AUTO_TEST_CASE( fibonacci_heap_copy_increase_test )
+{
+    typedef boost::heap::fibonacci_heap< int, boost::heap::allocator< filling_allocator< int > > > pri_queue;
+
+    pri_queue q;
+    fill_q( q, make_test_data( 2 * test_size + 1 ) );
+    q.pop(); // consolidates the roots into trees
+
+    for ( int i = 0; i != 2 * test_size; ++i ) {
+        pri_queue           r( q );
+        pri_queue::iterator it = r.begin();
+        std::advance( it, i );
+
+        r.increase( pri_queue::s_handle_from_iterator( it ), 4 * test_size );
+        BOOST_REQUIRE_EQUAL( r.top(), 4 * test_size );
+        BOOST_REQUIRE_EQUAL( r.size(), q.size() );
+    }
 }
 
 BOOST_AUTO_TEST_CASE( fibonacci_heap_edge_cases )
