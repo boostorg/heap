@@ -343,11 +343,9 @@ public:
      * */
     handle_type push( value_type const& v )
     {
-        size_holder::increment();
-
         allocator_type& alloc = *this;
-        node_pointer    n     = alloc.allocate( 1 );
-        new ( n ) node( super_t::make_node( v ) );
+        node_pointer    n     = detail::create_node< node >( alloc, super_t::make_node( v ) );
+        size_holder::increment();
         roots.push_front( *n );
 
         if ( !top_element || super_t::operator()( top_element->value, n->value ) )
@@ -367,11 +365,9 @@ public:
     template < class... Args >
     handle_type emplace( Args&&... args )
     {
-        size_holder::increment();
-
         allocator_type& alloc = *this;
-        node_pointer    n     = alloc.allocate( 1 );
-        new ( n ) node( super_t::make_node( std::forward< Args >( args )... ) );
+        node_pointer    n = detail::create_node< node >( alloc, super_t::make_node( std::forward< Args >( args )... ) );
+        size_holder::increment();
         roots.push_front( *n );
 
         if ( !top_element || super_t::operator()( top_element->value, n->value ) )
@@ -658,10 +654,20 @@ private:
     {
         BOOST_HEAP_ASSERT( roots.empty() );
         typedef typename node::template node_cloner< allocator_type > node_cloner;
-        roots.clone_from( rhs.roots, node_cloner( *this, nullptr ), detail::nop_disposer() );
+        typedef detail::node_disposer< node, typename node_list_type::value_type, allocator_type > disposer;
+        roots.clone_from( rhs.roots, node_cloner( *this, nullptr ), disposer( *this ) );
 
-        top_element
-            = detail::find_max_child< node_list_type, node, internal_compare >( roots, super_t::get_internal_cmp() );
+        BOOST_TRY
+        {
+            top_element
+                = detail::find_max_child< node_list_type, node, internal_compare >( roots, super_t::get_internal_cmp() );
+        }
+        BOOST_CATCH( ... )
+        {
+            roots.clear_and_dispose( disposer( *this ) );
+            BOOST_RETHROW
+        }
+        BOOST_CATCH_END
     }
 
     void cut( node_pointer n )

@@ -134,6 +134,26 @@ BOOST_AUTO_TEST_CASE( skew_heap_leak_test )
     run_leak_check_test< pri_queue >();
 }
 
+template < bool stable, bool constant_time_size >
+void run_skew_heap_throwing_value_test( void )
+{
+    typedef boost::heap::skew_heap< throwing_value,
+                                    boost::heap::stable< stable >,
+                                    boost::heap::constant_time_size< constant_time_size >,
+                                    boost::heap::allocator< counting_allocator< throwing_value > > >
+        pri_queue;
+
+    run_throwing_value_tests< pri_queue >();
+}
+
+BOOST_AUTO_TEST_CASE( skew_heap_throwing_value_test )
+{
+    run_skew_heap_throwing_value_test< false, false >();
+    run_skew_heap_throwing_value_test< false, true >();
+    run_skew_heap_throwing_value_test< true, false >();
+    run_skew_heap_throwing_value_test< true, true >();
+}
+
 BOOST_AUTO_TEST_CASE( skew_heap_edge_cases )
 {
     // Immutable skew heap (no handles)
