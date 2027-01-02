@@ -6,9 +6,11 @@ on:
     branches:
       - master
       - develop
-      - githubactions*
-      - fix/**
-      - pr/**
+    paths-ignore:
+      - LICENSE
+      - meta/**
+      - README.md
+  workflow_dispatch:
 
 permissions:
   contents: read
